@@ -1,0 +1,3 @@
+-- Categories are seeded by migration 20260101000011_tags_pricing_trash.sql
+-- (they need to exist alongside the tag_rules column added in that same
+-- migration, so they live there instead of here).
