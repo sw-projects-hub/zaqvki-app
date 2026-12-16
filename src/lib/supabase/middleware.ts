@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { DB_SCHEMA, hasAppAccess } from "@/lib/hub";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PUBLIC_PATHS = ["/login"];
@@ -10,6 +11,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      db: { schema: DB_SCHEMA },
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -31,6 +33,19 @@ export async function updateSession(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p));
+
+  // Shared Supabase project: only users granted this app may stay signed in.
+  if (user && !hasAppAccess(user)) {
+    // Local scope: don't end the user's sessions in other hub apps.
+    await supabase.auth.signOut({ scope: "local" });
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "?error=no_access";
+    const redirect = NextResponse.redirect(url);
+    // Carry over the cookies cleared by signOut().
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
+  }
 
   if (!user && !isPublic && !path.startsWith("/_next") && path !== "/favicon.ico") {
     const url = request.nextUrl.clone();

@@ -8,8 +8,11 @@ import { loginAction, type LoginState } from "./actions";
 
 const initialState: LoginState = {};
 
-export function LoginForm() {
-  const [state, formAction, isPending] = useActionState(loginAction, initialState);
+export function LoginForm({ initialError }: { initialError?: string }) {
+  const [state, formAction, isPending] = useActionState(
+    loginAction,
+    initialError ? { error: initialError } : initialState
+  );
 
   return (
     <form action={formAction} className="space-y-4">
