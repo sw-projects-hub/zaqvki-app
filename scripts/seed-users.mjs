@@ -11,8 +11,11 @@ if (!url || !serviceKey) {
   process.exit(1);
 }
 
+const hubApp = process.env.NEXT_PUBLIC_HUB_APP || "";
+
 const supabase = createClient(url, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
+  db: { schema: process.env.NEXT_PUBLIC_SUPABASE_DB_SCHEMA || "public" },
 });
 
 const demoUsers = [
@@ -34,7 +37,17 @@ for (const u of demoUsers) {
   const { data: existing } = await supabase.auth.admin.listUsers({ perPage: 200 });
   const found = existing?.users?.find((x) => x.email === u.email);
   if (found) {
-    console.log(`Вече съществува: ${u.email}`);
+    const apps = Array.isArray(found.app_metadata?.apps) ? found.app_metadata.apps : [];
+    if (hubApp && !apps.includes(hubApp)) {
+      // Shared Supabase project: grant this app without changing the password.
+      const { error } = await supabase.auth.admin.updateUserById(found.id, {
+        app_metadata: { apps: [...apps, hubApp] },
+      });
+      if (error) console.error(`Грешка при добавяне на достъп за ${u.email}:`, error.message);
+      else console.log(`Добавен достъп до ${hubApp}: ${u.email}`);
+    } else {
+      console.log(`Вече съществува: ${u.email}`);
+    }
     continue;
   }
   const { data, error } = await supabase.auth.admin.createUser({
@@ -42,6 +55,7 @@ for (const u of demoUsers) {
     password: u.password,
     email_confirm: true,
     user_metadata: { full_name: u.full_name, role: u.role },
+    ...(hubApp ? { app_metadata: { apps: [hubApp] } } : {}),
   });
   if (error) {
     console.error(`Грешка при създаване на ${u.email}:`, error.message);

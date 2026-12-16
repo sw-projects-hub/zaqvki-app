@@ -1,4 +1,6 @@
-const PRODUCT_IMAGES_BUCKET = "product-images";
+import { bucketName } from "@/lib/hub";
+
+const PRODUCT_IMAGES_BUCKET = bucketName("product-images");
 
 export function productImagePublicUrl(storagePath: string | null | undefined): string | null {
   if (!storagePath) return null;
